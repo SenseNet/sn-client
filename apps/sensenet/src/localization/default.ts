@@ -305,6 +305,10 @@ const values = {
     undoRepositoryRemoval: 'Undo',
     invalidRepositoryUrl: 'Enter a valid repository URL.',
     repositoryConnectionFailed: 'Could not connect. Check the repository address and try again.',
+    signInUnavailable: 'Sign-in is currently unavailable',
+    identityProviderUnavailable: 'The sign-in server is unavailable or refused the request. Please try again later.',
+    chooseAnotherRepository: 'Choose another repository',
+    retrySignIn: 'Try again',
   },
   logout: {
     logoutButtonTitle: 'Log out',

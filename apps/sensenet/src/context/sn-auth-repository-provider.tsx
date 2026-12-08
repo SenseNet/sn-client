@@ -12,10 +12,12 @@ import React, { lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useSt
 import { PATHS } from '../application-paths'
 import { FullScreenLoader } from '../components/full-screen-loader'
 import { AuthOverrideSkeleton } from '../components/login/auth-override-skeleton'
+import { SignInUnavailableDialog } from '../components/login/sign-in-unavailable-dialog'
 import { NotificationComponent } from '../components/NotificationComponent'
 import { useGlobalStyles } from '../globalStyles'
 import { useQuery } from '../hooks'
 import { getAuthConfig } from '../services/auth-config'
+import { checkSnAuthLoginAvailability } from '../services/authentication-availability'
 import { rememberRepositoryConnection } from '../services/repository-connections'
 import {
   clearActiveRepositorySelection,
@@ -251,6 +253,7 @@ export function SnAuthRepositoryProvider({
       snAuthConfiguration={{
         callbackUri,
         useUniqueCallbackPath: true,
+        checkExternalLoginAvailability: checkSnAuthLoginAvailability,
       }}
       eventCallbacks={{
         onNoInitialization() {
@@ -273,8 +276,7 @@ export function SnAuthRepositoryProvider({
       <RepoProvider
         repoUrl={authState.repoUrl}
         authServerUrl={authServerUrl}
-        clearAuthState={returnToRepositorySelection}
-        changeAuthType={changeAuthType}>
+        clearAuthState={returnToRepositorySelection}>
         {children}
       </RepoProvider>
     </AuthenticationProvider>
@@ -286,15 +288,13 @@ const RepoProvider = ({
   repoUrl,
   clearAuthState,
   authServerUrl,
-  changeAuthType,
 }: {
   children: ReactNode
   repoUrl: string
-  clearAuthState: Function
+  clearAuthState: () => void
   authServerUrl?: string
-  changeAuthType: (x: string) => void
 }) => {
-  const { user, externalLogin, logout, accessToken, error, isLoading } = useSnAuth()
+  const { user, externalLogin, accessToken, error, isLoading, externalLoginUnavailable } = useSnAuth()
   const logger = useLogger('repo-provider')
   const [repo, setRepo] = useState<Repository>()
   const rememberedRepository = useRef('')
@@ -347,36 +347,24 @@ const RepoProvider = ({
     }
   }, [repo])
 
+  const signIn = useCallback(async () => {
+    try {
+      await externalLogin()
+    } catch (externalLoginError) {
+      logger.error({ data: externalLoginError, message: `Couldn't connect to ${authServerUrl}` })
+    }
+  }, [authServerUrl, externalLogin, logger])
+
   useEffect(() => {
-    ;(async () => {
-      const configString = window.localStorage.getItem(authConfigKey)
-      if (error && !user && !isLoading) return
+    const configString = window.localStorage.getItem(authConfigKey)
+    if (!error && !user && !isLoading && !accessToken && authServerUrl && configString) {
+      if (consumeSnAuthRepositoryLogin(repoUrl)) void signIn()
+    }
+  }, [error, user, isLoading, accessToken, authServerUrl, repoUrl, signIn])
 
-      if (!user && !isLoading && !accessToken && authServerUrl && configString) {
-        if (!consumeSnAuthRepositoryLogin(repoUrl)) {
-          return
-        }
-
-        try {
-          await externalLogin()
-        } catch (externalLoginError) {
-          logger.error({ data: externalLoginError, message: `Couldn't connect to ${authServerUrl}` })
-        }
-      }
-    })()
-  }, [
-    clearAuthState,
-    logger,
-    externalLogin,
-    logout,
-    error,
-    user,
-    isLoading,
-    accessToken,
-    authServerUrl,
-    changeAuthType,
-    repoUrl,
-  ])
+  if (externalLoginUnavailable && !user && !isLoading) {
+    return <SignInUnavailableDialog source="identityProvider" onClose={clearAuthState} onRetry={signIn} />
+  }
 
   if (error && !user && !isLoading) {
     return (
@@ -392,7 +380,7 @@ const RepoProvider = ({
   }
 
   if (!user || !repo) {
-    return null
+    return isLoading ? <FullScreenLoader loaderText="Loading authentication" /> : null
   }
 
   return <RepositoryContext.Provider value={repo!}>{children}</RepositoryContext.Provider>

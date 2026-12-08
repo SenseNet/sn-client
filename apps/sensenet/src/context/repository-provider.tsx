@@ -8,6 +8,7 @@ import { FullScreenLoader } from '../components/full-screen-loader'
 import { AuthOverrideSkeleton } from '../components/login/auth-override-skeleton'
 import { NotAuthenticatedOverride } from '../components/login/not-authenticated-override'
 import { SessionLostOverride } from '../components/login/session-lost-override'
+import { SignInUnavailableDialog } from '../components/login/sign-in-unavailable-dialog'
 import { NotificationComponent } from '../components/NotificationComponent'
 import { useGlobalStyles } from '../globalStyles'
 import { useQuery } from '../hooks'
@@ -257,6 +258,15 @@ const RepoProvider = ({
     })()
   }, [logger, login, logout, oidcUser, error, identityServerUrl])
 
+  const returnToRepositorySelection = () => {
+    clearActiveRepositorySelection()
+    window.location.assign('/')
+  }
+
+  if (error && errorOperation === 'login') {
+    return <SignInUnavailableDialog source="identityProvider" onClose={returnToRepositorySelection} />
+  }
+
   if (error) {
     return (
       <div role="alert">
@@ -268,10 +278,7 @@ const RepoProvider = ({
               : 'Authentication could not be completed. Return to the repository selection to try again.'
           }
           buttonText="Choose another repository"
-          buttonOnClick={() => {
-            clearActiveRepositorySelection()
-            window.location.assign('/')
-          }}
+          buttonOnClick={returnToRepositorySelection}
         />
       </div>
     )

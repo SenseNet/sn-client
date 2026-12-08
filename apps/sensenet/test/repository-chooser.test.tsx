@@ -185,6 +185,10 @@ it('retains a failed repository address and dismisses the old connection error w
   mount({ initialRepositoryUrl: 'https://failed.example', connectionFailed: true })
   expect((element.querySelector('#repository') as HTMLInputElement).value).toBe('https://failed.example')
   expect(element.querySelector('[role="alert"]')?.textContent).toContain('Could not connect')
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain('Sign-in is currently unavailable')
+  click(Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'Try again')!)
+  expect(onSubmit).toHaveBeenCalledWith('https://failed.example')
   fill('https://fixed.example')
   expect(element.querySelector('[role="alert"]')).toBeNull()
   mount({ initialRepositoryUrl: 'https://another-failure.example', connectionFailed: true })

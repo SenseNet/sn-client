@@ -2,6 +2,7 @@ import React, { createContext, ReactNode, useEffect, useRef, useState } from 're
 import {
   clearPendingExternalLogin,
   consumeExternalLogin,
+  ExternalLoginUnavailableError,
   isExternalLoginCallbackPath,
   prepareExternalLogin,
 } from '../external-login'
@@ -45,6 +46,7 @@ export interface AuthenticationContextState {
   logout: () => void
   accessToken?: string
   error?: string
+  externalLoginUnavailable?: boolean
 }
 
 export const AuthenticationContext = createContext<AuthenticationContextState | undefined>(undefined)
@@ -68,6 +70,7 @@ export interface AuthState {
   refreshToken?: string
   user?: User
   error?: string
+  externalLoginUnavailable?: boolean
   isLoading: boolean
 }
 
@@ -81,8 +84,8 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
   const generation = useRef(0)
   const refreshing = useRef<number>()
   const { storageKeyPrefix, repoUrl, authServerUrl } = props
-  const { callbackUri, useUniqueCallbackPath } = props.snAuthConfiguration
-  const target = { repoUrl, authServerUrl, callbackUri, useUniqueCallbackPath }
+  const { callbackUri, useUniqueCallbackPath, checkExternalLoginAvailability } = props.snAuthConfiguration
+  const target = { repoUrl, authServerUrl, callbackUri, useUniqueCallbackPath, checkExternalLoginAvailability }
   const isCallback = useUniqueCallbackPath ? isExternalLoginCallbackPath(callbackUri, path) : path === callbackUri
   const callbacks = useRef(props.eventCallbacks)
   callbacks.current = props.eventCallbacks
@@ -222,7 +225,14 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
       const destination = await prepareExternalLogin(target, () => active(version))
       if (active(version)) window.location.replace(destination)
     } catch (error) {
-      if (active(version)) clearSession('Could not start secure sign-in. Start sign-in again.')
+      if (active(version)) {
+        if (error instanceof ExternalLoginUnavailableError) {
+          clearPendingExternalLogin(target)
+          publish({ isLoading: false, error: error.message, externalLoginUnavailable: true })
+        } else {
+          clearSession('Could not start secure sign-in. Start sign-in again.')
+        }
+      }
       throw error
     }
   }
@@ -289,6 +299,7 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
         user: authState.user,
         isLoading: authState.isLoading,
         error: authState.error,
+        externalLoginUnavailable: authState.externalLoginUnavailable,
         login,
         externalLogin,
         logout,

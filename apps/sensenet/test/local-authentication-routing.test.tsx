@@ -159,7 +159,7 @@ it.each(['/login', '/login/'])('selects the same-origin repository at %s without
   sessionStorage.setItem('selected-local', 'https://previous.example')
   ;(discoverAuthentication as jest.Mock).mockResolvedValue({ mode: 'InternalOnly', local: {} })
   await mount()
-  expect(discoverAuthentication).toHaveBeenCalledWith(window.location.origin)
+  expect(discoverAuthentication).toHaveBeenCalledWith(window.location.origin, expect.any(AbortSignal))
   expect(mockLocal).toHaveBeenLastCalledWith(window.location.origin)
   expect(mockExternal).not.toHaveBeenCalled()
   expect(window.location.search).toBe('')
@@ -169,7 +169,7 @@ it('keeps an explicit repository override at /login', async () => {
   window.history.replaceState(null, '', '/login?repoUrl=https%3A%2F%2Fother.example')
   ;(discoverAuthentication as jest.Mock).mockResolvedValue({ mode: 'InternalOnly', local: {} })
   await mount()
-  expect(discoverAuthentication).toHaveBeenCalledWith('https://other.example')
+  expect(discoverAuthentication).toHaveBeenCalledWith('https://other.example', expect.any(AbortSignal))
   expect(mockLocal).toHaveBeenLastCalledWith('https://other.example')
 })
 

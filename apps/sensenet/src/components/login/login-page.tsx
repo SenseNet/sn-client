@@ -42,6 +42,7 @@ import {
   setRepositoryConnectionPinned,
 } from '../../services/repository-connections'
 import { SensenetLogo } from '../sensenet-logo'
+import { SignInUnavailableDialog } from './sign-in-unavailable-dialog'
 
 const recentRepositoryLimit = 6
 
@@ -147,6 +148,7 @@ export default function LoginPage({
   const [repositoryUrl, setRepositoryUrl] = useState(initialRepositoryUrl)
   const [invalidUrl, setInvalidUrl] = useState(false)
   const [edited, setEdited] = useState(false)
+  const [connectionDialogOpen, setConnectionDialogOpen] = useState(connectionFailed)
   const [showAllRecent, setShowAllRecent] = useState(false)
   const [activeSubmission, setActiveSubmission] = useState<string>()
   const [menu, setMenu] = useState<{ anchor: HTMLElement; connection: RepositoryConnection }>()
@@ -171,6 +173,7 @@ export default function LoginPage({
     setRepositoryUrl(initialRepositoryUrl)
     setEdited(false)
     setInvalidUrl(false)
+    setConnectionDialogOpen(connectionFailed)
   }, [initialRepositoryUrl, connectionFailed])
 
   const focusControl = useCallback((action: string, repoUrl?: string) => {
@@ -386,6 +389,16 @@ export default function LoginPage({
           )}
         </main>
       </Container>
+      {connectionDialogOpen && connectionFailed && !isLoginInProgress && (
+        <SignInUnavailableDialog
+          source="repository"
+          onClose={() => setConnectionDialogOpen(false)}
+          onRetry={() => {
+            setConnectionDialogOpen(false)
+            connect(initialRepositoryUrl, 'input')
+          }}
+        />
+      )}
       <Menu
         id="repository-actions"
         anchorEl={menu?.anchor}

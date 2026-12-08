@@ -1,15 +1,17 @@
 import { UserManagerSettings } from '@sensenet/authentication-oidc-react'
 import { PATHS } from '../application-paths'
-import { pathWithQueryParams } from '.'
+import { withAuthenticationTimeout } from './authentication-availability'
 
 export const getAuthConfig = async (repoUrl: string) => {
   const trimmedRepoUrl = repoUrl.replace(/\/\s*$/, '')
-  const response = await fetch(`${trimmedRepoUrl}/odata.svc/('Root')/GetClientRequestParameters?clientType=adminui`)
-  if (!response.ok) {
-    throw new Error(`Could not load settings`)
-  }
+  const settings = await withAuthenticationTimeout(async (signal) => {
+    const response = await fetch(`${trimmedRepoUrl}/odata.svc/('Root')/GetClientRequestParameters?clientType=adminui`, {
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not load settings')
+    return response.json()
+  })
 
-  const settings = await response.json()
   const mySettings: UserManagerSettings = {
     automaticSilentRenew: true,
     redirect_uri: window.location.origin + PATHS.loginCallback.appPath,

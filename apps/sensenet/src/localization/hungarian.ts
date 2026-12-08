@@ -136,6 +136,11 @@ const values: Localization = {
     undoRepositoryRemoval: 'Visszavonás',
     invalidRepositoryUrl: 'Adj meg egy érvényes repository URL-t.',
     repositoryConnectionFailed: 'Nem sikerült kapcsolódni. Ellenőrizd a repository címét, és próbáld újra.',
+    signInUnavailable: 'A bejelentkezés jelenleg nem lehetséges',
+    identityProviderUnavailable:
+      'A bejelentkezési kiszolgáló nem érhető el vagy elutasította a kérést. Próbáld újra később.',
+    chooseAnotherRepository: 'Másik repository választása',
+    retrySignIn: 'Újrapróbálkozás',
   },
   logout: {
     logoutCancel: 'Mégsem',

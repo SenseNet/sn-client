@@ -91,6 +91,7 @@ describe('SNAuth repository failure recovery', () => {
     element.remove()
     Object.defineProperty(window, 'crypto', { configurable: true, value: originalCrypto })
     global.TextEncoder = originalEncoder
+    jest.restoreAllMocks()
     localStorage.clear()
     sessionStorage.clear()
   })
@@ -154,6 +155,38 @@ describe('SNAuth repository failure recovery', () => {
     await mount()
     await expectRecovery('Could not start secure sign-in')
   })
+
+  it.each(['forbidden', 'unreachable'])(
+    'keeps a %s SNAuth login in the Admin UI and lets the user retry',
+    async (failure) => {
+      const request = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 403 }))
+      if (failure === 'unreachable') request.mockRejectedValue(new TypeError('Failed to fetch'))
+      startSnAuthRepositoryLogin(repository)
+      await mount()
+      const dialog = document.querySelector('[role="dialog"]')!
+      expect(dialog.textContent).toContain('Sign-in is currently unavailable')
+      expect(window.location.pathname).toBe('/')
+      expect(sessionStorage.length).toBe(0)
+      expect(request).toHaveBeenCalledWith(expect.stringContaining(`${server}/Login?`), expect.any(Object))
+      expect(request).toHaveBeenCalledTimes(failure === 'unreachable' ? 2 : 1)
+
+      await act(async () => {
+        Simulate.click(
+          Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'Try again')!,
+        )
+      })
+      expect(request).toHaveBeenCalledTimes(failure === 'unreachable' ? 4 : 2)
+      const retryDialog = document.querySelector('[role="dialog"]')!
+      await act(async () => {
+        Simulate.click(
+          Array.from(retryDialog.querySelectorAll('button')).find(
+            (button) => button.textContent === 'Choose another repository',
+          )!,
+        )
+      })
+      expect(element.textContent).toContain('Repository picker')
+    },
+  )
 
   it.each([
     ['modern', 'Local'],

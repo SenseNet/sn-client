@@ -187,7 +187,7 @@ describe('IdentityServer repository logout recovery', () => {
     })
 
     expect(signinRedirect).toHaveBeenCalledTimes(1)
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Authentication failed')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Sign-in is currently unavailable')
     expect(element.textContent).not.toContain('Authenticated content')
     expect(changeAuthType).not.toHaveBeenCalled()
     expect(mockLogger.error).toHaveBeenCalledWith(

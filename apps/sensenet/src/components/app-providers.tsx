@@ -24,6 +24,7 @@ import {
   NavigationCommandProvider,
   SearchCommandProvider,
 } from '../services'
+import { withAuthenticationTimeout } from '../services/authentication-availability'
 import { discoverAuthentication, getLocalRepositories, localSelectedRepository } from '../services/local-authentication'
 import {
   clearActiveRepositorySelection,
@@ -92,7 +93,7 @@ export default function AppProviders({ children }: AppProvidersProps) {
       const normalized = normalizeRepositoryUrl(repoUrl)
       if (externalChoices.current.has(normalized)) return true
       const version = ++discoveryVersion.current
-      const capabilities = await discoverAuthentication(normalized)
+      const capabilities = await withAuthenticationTimeout((signal) => discoverAuthentication(normalized, signal))
       if (version !== discoveryVersion.current) return false
       if (!capabilities || capabilities.mode === 'Disabled') return true
       if (capabilities.mode === 'InternalOnly') {

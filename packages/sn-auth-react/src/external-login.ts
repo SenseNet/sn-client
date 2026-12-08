@@ -1,5 +1,9 @@
+import { SnAuthConfiguration } from './models/sn-auth-configuration'
+
 const pendingLifetime = 10 * 60 * 1000
 const pendingKeyPrefix = 'sn-auth-pending-login:'
+
+export class ExternalLoginUnavailableError extends Error {}
 
 type LoginTarget = { repoUrl: string; authServerUrl: string; callbackUri: string }
 type PendingLogin = LoginTarget & { state: string; codeVerifier: string; createdAt: number; callbackPath?: string }
@@ -68,7 +72,7 @@ export function getPendingExternalLoginTarget(
 
 /** Prepare an authorization request bound to this tab and repository. */
 export async function prepareExternalLogin(
-  target: LoginTarget & { useUniqueCallbackPath?: boolean },
+  target: LoginTarget & Pick<SnAuthConfiguration, 'useUniqueCallbackPath' | 'checkExternalLoginAvailability'>,
   isActive: () => boolean = () => true,
 ): Promise<string> {
   if (!window.crypto?.getRandomValues || !window.crypto.subtle) {
@@ -91,8 +95,6 @@ export async function prepareExternalLogin(
   if (target.useUniqueCallbackPath) {
     pending.callbackPath = `${target.callbackUri}/${base64Url(window.crypto.getRandomValues(new Uint8Array(32)))}`
   }
-  if (!isActive()) throw new Error('Sign-in was cancelled.')
-  window.sessionStorage.setItem(keyFor(target), JSON.stringify(pending))
   const url = new URL(`${normalize(target.authServerUrl)}/Login`)
   url.search = new URLSearchParams({
     RedirectUrl: window.location.origin,
@@ -101,6 +103,12 @@ export async function prepareExternalLogin(
     codeChallenge: challenge,
     codeChallengeMethod: 'S256',
   }).toString()
+  if (!isActive()) throw new Error('Sign-in was cancelled.')
+  if (target.checkExternalLoginAvailability && !(await target.checkExternalLoginAvailability(url.href))) {
+    throw new ExternalLoginUnavailableError('Sign-in is currently unavailable.')
+  }
+  if (!isActive()) throw new Error('Sign-in was cancelled.')
+  window.sessionStorage.setItem(keyFor(target), JSON.stringify(pending))
   return url.href
 }
 
