@@ -1,5 +1,5 @@
 import { GenericContent } from '@sensenet/default-content-types'
-import React, { createContext, FC, useCallback, useState } from 'react'
+import React, { createContext, useCallback, useState } from 'react'
 
 export interface SelectionState {
   selection: GenericContent[]
@@ -15,7 +15,7 @@ export const defaultSelectionState: SelectionState = {
 
 export const SelectionContext = createContext<SelectionState>(defaultSelectionState)
 
-export const SelectionProvider: FC<{
+export const SelectionProvider: React.FC<{
   defaultValue?: GenericContent[]
   allowMultiple?: boolean
   selectionChangeCallback?: (selection: GenericContent[]) => void
