@@ -63,6 +63,34 @@ it('looks up a callback target without consuming or disclosing its verifier', as
   expect(getPendingExternalLoginTarget(target.callbackUri, state)).toBeUndefined()
 })
 
+it('accepts a legacy callback only at the tab’s one-use login path', async () => {
+  const url = new URL(await prepareExternalLogin({ ...target, useUniqueCallbackPath: true }))
+  const path = url.searchParams.get('CallbackUri')!
+  expect(path).toMatch(/^\/callback\/[A-Za-z0-9_-]{43}$/)
+  expect(path.split('/').pop()).not.toBe(url.searchParams.get('state'))
+  expect(getPendingExternalLoginTarget(target.callbackUri, null)).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, null, `/callback/${'z'.repeat(43)}`)).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, null, path)).toEqual(target)
+  expect(consumeExternalLogin(target, null, path)).toMatch(/^[A-Za-z0-9_-]{43}$/)
+  expect(getPendingExternalLoginTarget(target.callbackUri, null, path)).toBeUndefined()
+})
+
+it('requires the current path and rejects an invalid state even on that path', async () => {
+  const options = { ...target, useUniqueCallbackPath: true }
+  const previous = new URL(await prepareExternalLogin(options))
+  const current = new URL(await prepareExternalLogin(options))
+  const path = current.searchParams.get('CallbackUri')!
+  const state = current.searchParams.get('state')
+  expect(
+    getPendingExternalLoginTarget(target.callbackUri, null, previous.searchParams.get('CallbackUri')!),
+  ).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, previous.searchParams.get('state'), path)).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, '', path)).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, state)).toBeUndefined()
+  expect(getPendingExternalLoginTarget(target.callbackUri, state, path)).toEqual(target)
+  expect(consumeExternalLogin(target, state, path)).toMatch(/^[A-Za-z0-9_-]{43}$/)
+})
+
 it.each(['repoUrl', 'authServerUrl', 'callbackUri'] as const)('does not consume another %s login', async (field) => {
   const url = new URL(await prepareExternalLogin(target))
   const other = { ...target, [field]: field === 'callbackUri' ? '/another-callback' : 'https://other.example.invalid' }

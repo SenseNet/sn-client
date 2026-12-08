@@ -1,5 +1,10 @@
 import React, { createContext, ReactNode, useEffect, useRef, useState } from 'react'
-import { clearPendingExternalLogin, consumeExternalLogin, prepareExternalLogin } from '../external-login'
+import {
+  clearPendingExternalLogin,
+  consumeExternalLogin,
+  isExternalLoginCallbackPath,
+  prepareExternalLogin,
+} from '../external-login'
 import { LoginRequest } from '../models/login-request'
 import { LoginResponse } from '../models/login-response'
 import { MultiFactorLoginRequest } from '../models/multi-factor-login-request'
@@ -76,8 +81,9 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
   const generation = useRef(0)
   const refreshing = useRef<number>()
   const { storageKeyPrefix, repoUrl, authServerUrl } = props
-  const { callbackUri } = props.snAuthConfiguration
-  const target = { repoUrl, authServerUrl, callbackUri }
+  const { callbackUri, useUniqueCallbackPath } = props.snAuthConfiguration
+  const target = { repoUrl, authServerUrl, callbackUri, useUniqueCallbackPath }
+  const isCallback = useUniqueCallbackPath ? isExternalLoginCallbackPath(callbackUri, path) : path === callbackUri
   const callbacks = useRef(props.eventCallbacks)
   callbacks.current = props.eventCallbacks
 
@@ -120,14 +126,14 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
   }, [])
 
   useEffect(() => {
-    if (path !== callbackUri) return
+    if (!isCallback) return
     const version = beginSignIn()
     ;(async () => {
       try {
         const query = new URLSearchParams(window.location.search)
         const authToken = query.get('auth_code')
         if (!authToken) throw new Error('The sign-in response contains no authorization code. Start sign-in again.')
-        const verifier = consumeExternalLogin(target, query.get('state'))
+        const verifier = consumeExternalLogin(target, query.get('state'), path)
         const response = await convertAuthTokenApiCall(authServerUrl, authToken, verifier)
         if (!active(version)) return
         const user = await getUserDetailsApiCall(repoUrl, response.accessToken)
@@ -146,10 +152,10 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
         }
       }
     })()
-  }, [path, callbackUri, repoUrl, authServerUrl, storageKeyPrefix])
+  }, [isCallback, path, callbackUri, repoUrl, authServerUrl, storageKeyPrefix])
 
   useEffect(() => {
-    if (path === callbackUri) return
+    if (isCallback) return
     const version = generation.current
     publish({ isLoading: true })
     ;(async () => {
@@ -291,9 +297,7 @@ export const AuthenticationProvider = (props: AuthenticationProviderProps) => {
         changePassword,
         multiFactorLogin,
       }}>
-      <AuthRoutes callbackUri={callbackUri} currentPath={path}>
-        {props.children}
-      </AuthRoutes>
+      <AuthRoutes isCallback={isCallback}>{props.children}</AuthRoutes>
     </AuthenticationContext.Provider>
   )
 }

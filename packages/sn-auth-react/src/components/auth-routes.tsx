@@ -2,18 +2,11 @@ import React, { memo, ReactNode } from 'react'
 import { Authenticating } from './authenticating'
 
 export type AuthRoutesProps = {
-  callbackUri: string
-  currentPath: string
+  isCallback: boolean
   children: ReactNode
 }
 
-const AuthRoutesComponent = ({ callbackUri, children, currentPath }: AuthRoutesProps) => {
-  switch (currentPath) {
-    case callbackUri:
-      return <Authenticating />
-    default:
-      return <>{children}</>
-  }
-}
+const AuthRoutesComponent = ({ children, isCallback }: AuthRoutesProps) =>
+  isCallback ? <Authenticating /> : <>{children}</>
 
 export const AuthRoutes = memo(AuthRoutesComponent)

@@ -2,6 +2,7 @@ import { BrowseType } from './components/content'
 import { FAVORITES_ROOT_PATH } from './services/favorites-constants'
 
 export const PATHS = {
+  snAuthCallback: { appPath: '/authentication/callback' },
   loginCallback: { appPath: '/authentication/login-callback' },
   silentCallback: { appPath: '/authentication/silent-callback' },
   events: { appPath: '/events/:eventGuid?' },

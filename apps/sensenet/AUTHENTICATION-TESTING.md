@@ -1,9 +1,10 @@
 # Authentication acceptance tests
 
-Changes are on `codex/auth-lifecycle-fixes`, based on merged PR #1655.
-The separate `SenseNet/sn-auth` branch with the same name is required for secure
-SNAuth external login. Deploy the server first; it still supports older clients.
-The new client reports an error for an old server's unbound callback.
+Run the SNAuth cases against both the legacy server and a server with `state`
+and S256 PKCE support. The Admin UI sends both binding fields and uses a unique
+callback path for each login. A legacy server returns the code on that path
+without `state`. An updated server returns `state` and enforces the verifier
+when exchanging the code.
 
 Use the usual Chrome profile with existing repository history and sessions.
 Record the AdminUI commit/build, browser, repository, authentication mode and
@@ -31,8 +32,9 @@ Use test users and avoid recording tokens or passwords in evidence.
 
 The existing bare-root automatic restoration of a previously selected repository
 is intentionally unchanged. The explicit Choose another repository/Switch action
-must remain usable. An old SNAuth server is an expected compatibility error for
-the new client, not a reason to weaken callback validation.
+must remain usable. Both SNAuth versions require the callback path saved in
+the originating tab. An unsolicited callback to the fixed base path, an expired
+path, or a callback with an incorrect `state` must fail before token exchange.
 
 Automated checks use the app Jest configuration for the Local/OIDC/SNAuth wrapper
 and package regression suites, plus both IdentityServer and SNAuth production

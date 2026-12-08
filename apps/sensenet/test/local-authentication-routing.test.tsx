@@ -240,14 +240,14 @@ it.each(['IdentityServer', 'SNAuth'] as const)(
 )
 
 it.each(['Local', 'IdentityServer'])(
-  'routes an SNAuth callback to its validating provider despite the globally remembered %s mode',
+  'routes a transaction-specific SNAuth callback despite the globally remembered %s mode',
   async (previousMode) => {
     localStorage.setItem('authType', previousMode)
     sessionStorage.setItem('selected-local', 'https://previous.example')
     window.history.replaceState(
       null,
       '',
-      '/authentication/callback?auth_code=fixture&state=unknown&repoUrl=https%3A%2F%2Fwrong.example',
+      `/authentication/callback/${'p'.repeat(43)}?auth_code=fixture&repoUrl=https%3A%2F%2Fwrong.example`,
     )
     await mount()
     expect(mockSnAuthMount).toHaveBeenCalledWith('')

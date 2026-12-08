@@ -2,8 +2,14 @@ import { CssBaseline } from '@material-ui/core'
 import { UserManagerSettings } from '@sensenet/authentication-oidc-react'
 import { Repository } from '@sensenet/client-core'
 import { RepositoryContext, useLogger } from '@sensenet/hooks-react'
-import { AuthenticationProvider, getPendingExternalLoginTarget, useSnAuth } from '@sensenet/sn-auth-react'
+import {
+  AuthenticationProvider,
+  getPendingExternalLoginTarget,
+  isExternalLoginCallbackPath,
+  useSnAuth,
+} from '@sensenet/sn-auth-react'
 import React, { lazy, ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { PATHS } from '../application-paths'
 import { FullScreenLoader } from '../components/full-screen-loader'
 import { AuthOverrideSkeleton } from '../components/login/auth-override-skeleton'
 import { NotificationComponent } from '../components/NotificationComponent'
@@ -31,7 +37,7 @@ import {
 const LoginPage = lazy(() => import(/* webpackChunkName: "login" */ '../components/login/login-page'))
 
 export const authConfigKey = snAuthConfigKey
-const callbackUri = '/authentication/callback'
+const callbackUri = PATHS.snAuthCallback.appPath
 
 export function SnAuthRepositoryProvider({
   children,
@@ -58,8 +64,9 @@ export function SnAuthRepositoryProvider({
   const [configString, setConfigString] = useState<any>()
   const [authServerUrl, setAuthServerUrl] = useState<string>()
   const [callbackEntry] = useState(() => {
-    if (window.location.pathname !== callbackUri) return undefined
-    const target = getPendingExternalLoginTarget(callbackUri, new URLSearchParams(window.location.search).get('state'))
+    const { pathname, search } = window.location
+    if (!isExternalLoginCallbackPath(callbackUri, pathname)) return undefined
+    const target = getPendingExternalLoginTarget(callbackUri, new URLSearchParams(search).get('state'), pathname)
     let config
     try {
       config = target && getSnAuthRepositoryConfig(target.repoUrl)
@@ -105,7 +112,7 @@ export function SnAuthRepositoryProvider({
       const selectedConfig = selectedRepository && getSnAuthRepositoryConfig(selectedRepository)
       setConfigString(selectedConfig ? JSON.stringify(selectedConfig) : window.localStorage.getItem(authConfigKey))
     }
-  }, [cancelledLogin])
+  }, [cancelledLogin, callbackEntry])
 
   useEffect(() => {
     if (configString) {
@@ -124,7 +131,7 @@ export function SnAuthRepositoryProvider({
   }, [configString])
 
   useEffect(() => {
-    if (callbackEntry && window.location.pathname === callbackUri) return
+    if (callbackEntry && isExternalLoginCallbackPath(callbackUri, window.location.pathname)) return
     if (url) {
       const repoUrl = normalizeRepositoryUrl(url)
       const storedConfig = getSnAuthRepositoryConfig(repoUrl)
@@ -134,7 +141,7 @@ export function SnAuthRepositoryProvider({
       setAuthState({ repoUrl, config: storedConfig?.userManagerSettings ?? null })
       setConfigString(storedConfig ? JSON.stringify(storedConfig) : null)
     }
-  }, [url])
+  }, [url, callbackEntry])
 
   const getConfig = useCallback(
     async (isCurrent: () => boolean) => {
@@ -144,7 +151,8 @@ export function SnAuthRepositoryProvider({
       }
       try {
         setIsLoginInProgress(true)
-        const boundCallback = window.location.pathname === callbackUri && callbackEntry?.config
+        const boundCallback =
+          isExternalLoginCallbackPath(callbackUri, window.location.pathname) && callbackEntry?.config
         if (!boundCallback && !(await prepareAuthentication(authState.repoUrl))) return
         if (!isCurrent()) return
         setAuthenticationCheckedFor(authState.repoUrl)
@@ -179,7 +187,7 @@ export function SnAuthRepositoryProvider({
         if (isCurrent()) setIsLoginInProgress(false)
       }
     },
-    [logger, authState.repoUrl, changeAuthType, prepareAuthentication],
+    [logger, authState.repoUrl, callbackEntry?.config, changeAuthType, prepareAuthentication],
   )
 
   useEffect(() => {
@@ -242,6 +250,7 @@ export function SnAuthRepositoryProvider({
       storageKeyPrefix={getSnAuthStorageKeyPrefix(authState.repoUrl)}
       snAuthConfiguration={{
         callbackUri,
+        useUniqueCallbackPath: true,
       }}
       eventCallbacks={{
         onNoInitialization() {

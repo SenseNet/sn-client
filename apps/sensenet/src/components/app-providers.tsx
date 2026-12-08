@@ -1,6 +1,8 @@
 import { InjectorContext, LoggerContextProvider } from '@sensenet/hooks-react'
+import { isExternalLoginCallbackPath } from '@sensenet/sn-auth-react'
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { BrowserRouter } from 'react-router-dom'
+import { PATHS } from '../application-paths'
 import { AuthServerType, defaultAuthConfig } from '../auth-config'
 import {
   LocalizationProvider,
@@ -61,7 +63,9 @@ export default function AppProviders({ children }: AppProvidersProps) {
   const initialResetRepository = useRef(resetLink?.repositoryUrl).current
   // This callback path belongs to SNAuth. Another tab may have changed the global
   // mode meanwhile; the SNAuth wrapper validates its tab-local state before use.
-  const initialSnAuthCallback = useRef(window.location.pathname === '/authentication/callback').current
+  const initialSnAuthCallback = useRef(
+    isExternalLoginCallbackPath(PATHS.snAuthCallback.appPath, window.location.pathname),
+  ).current
   const [authType, setAuthType] = useState<AuthServerType>(
     resetLink
       ? 'Local'

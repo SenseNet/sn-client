@@ -155,12 +155,22 @@ describe('SNAuth repository failure recovery', () => {
     await expectRecovery('Could not start secure sign-in')
   })
 
-  it.each(['Local', 'IdentityServer'])(
-    'restores the tab-bound callback repository after another tab changes the global mode to %s',
-    async (previousMode) => {
+  it.each([
+    ['modern', 'Local'],
+    ['legacy', 'IdentityServer'],
+  ])(
+    'restores the tab-bound repository for a %s callback after another tab changes the mode to %s',
+    async (protocol, previousMode) => {
       localStorage.setItem('authType', previousMode)
       const callbackUri = '/authentication/callback'
-      const pending = new URL(await prepareExternalLogin({ repoUrl: repository, authServerUrl: server, callbackUri }))
+      const pending = new URL(
+        await prepareExternalLogin({
+          repoUrl: repository,
+          authServerUrl: server,
+          callbackUri,
+          useUniqueCallbackPath: true,
+        }),
+      )
       const otherRepository = 'https://second.example.invalid'
       const otherConfiguration = {
         ...configuration,
@@ -174,8 +184,10 @@ describe('SNAuth repository failure recovery', () => {
       const otherPrefix = getSnAuthStorageKeyPrefix(otherRepository)
       setAccessToken('other-access', otherPrefix)
       setRefreshToken('other-refresh', otherPrefix)
-      const state = pending.searchParams.get('state')!
-      window.history.replaceState(null, '', `${callbackUri}?${new URLSearchParams({ auth_code: 'bound-code', state })}`)
+      const path = pending.searchParams.get('CallbackUri')!
+      const query = new URLSearchParams({ auth_code: 'bound-code' })
+      if (protocol === 'modern') query.set('state', pending.searchParams.get('state')!)
+      window.history.replaceState(null, '', `${path}?${query}`)
       ;(convertAuthTokenApiCall as jest.Mock).mockResolvedValue({ accessToken: 'a-access', refreshToken: 'a-refresh' })
       ;(getUserDetailsApiCall as jest.Mock).mockResolvedValue({ Id: 42 })
       await mount('')
@@ -187,7 +199,7 @@ describe('SNAuth repository failure recovery', () => {
       expect(getSelectedSnAuthRepository()).toBe(repository)
       expect(localStorage.getItem('authType')).toBe('SNAuth')
       expect(element.textContent).toContain('Authenticated content')
-      expect(getPendingExternalLoginTarget(callbackUri, state)).toBeUndefined()
+      expect(getPendingExternalLoginTarget(callbackUri, query.get('state'), path)).toBeUndefined()
     },
   )
 
